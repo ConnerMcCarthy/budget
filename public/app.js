@@ -1,4 +1,5 @@
 import * as M from './money.js';
+import { parseCost, guessCategory } from './quick.js';
 
 let S = null; // everything the server knows
 let month = null; // month shown on the Costs page, YYYY-MM
@@ -141,6 +142,35 @@ function calculator() {
   return tile;
 }
 
+// ---------- quick add (phones) ----------
+function quickAdd() {
+  if (!live().length) return null;
+  const [a, b] = names();
+  let picked = false; // a category chosen by hand beats the guess
+  const box = h('input', { type: 'text', class: 'quickbox', maxlength: 130, autocomplete: 'off', enterkeyhint: 'done', placeholder: '24.50 ramen', 'aria-label': 'Cost and what it was for', oninput: update });
+  const cat = select('category', [['', 'Pick a category'], ...live().map((c) => [c.id, c.name])], '', { 'aria-label': 'Category', onchange: () => { picked = cat.value !== ''; } });
+  const amount = h('strong', { class: 'num' });
+  const preview = h('div', { class: 'quickpreview', 'aria-live': 'polite', hidden: true }, amount, cat);
+  function update() {
+    const { cents, note } = parseCost(box.value);
+    preview.hidden = !box.value.trim();
+    amount.textContent = cents ? usd(cents) : 'Add a price';
+    if (!picked) cat.value = guessCategory(note, S.categories, S.entries) ?? '';
+  }
+  async function add(paid_by) {
+    const { cents, note } = parseCost(box.value);
+    if (!cents) { toast('Type a price and what it was for, like 24.50 ramen.'); return box.focus(); }
+    if (!cat.value) { toast('Pick a category. It will be remembered next time.'); return cat.focus(); }
+    buttons.forEach((x) => { x.disabled = true; });
+    const ok = await save('POST', 'entries', { cents, note, category_id: Number(cat.value), day: today(), paid_by }, `Added ${usd(cents)} to ${cat.selectedOptions[0].text}.`);
+    if (!ok) buttons.forEach((x) => { x.disabled = false; });
+  }
+  const buttons = [['b', b], ['a', a], ['joint', 'Split']].map(([id, t]) => h('button', { type: 'button', onclick: () => add(id) }, t));
+  return h('form', { class: 'tile quick', onsubmit: (e) => { e.preventDefault(); box.blur(); if (box.value.trim()) toast('Now tap who paid.'); } },
+    h('h2', {}, 'What did you spend?'), box, preview,
+    h('div', { class: 'quickwho', role: 'group', 'aria-label': 'Who paid' }, h('span', { class: 'note' }, 'Tap who paid to add it'), buttons));
+}
+
 // ---------- shared pieces ----------
 function costForm(entry) {
   const cats = S.categories.filter((c) => !c.archived || c.id === entry?.category_id);
@@ -156,7 +186,7 @@ function costForm(entry) {
   h('div', { class: 'grid2' },
     field('Amount', money('amount', entry?.cents, { min: '0.01' })),
     field('Category', select('category', cats.map((c) => [c.id, c.name]), entry?.category_id)),
-    field('Paid by', select('paid_by', [['a', a], ['b', b], ['joint', 'Joint account']], entry?.paid_by ?? localStorage.getItem('paidBy') ?? 'a')),
+    field('Paid by', select('paid_by', [['a', a], ['b', b], ['joint', 'Both (split)']], entry?.paid_by ?? localStorage.getItem('paidBy') ?? 'a')),
     field('Date', h('input', { type: 'date', name: 'day', required: true, value: entry?.day ?? today() }))),
   field('Note (optional)', h('input', { name: 'note', maxlength: 120, value: entry?.note ?? '' })),
   h('div', { class: 'row' }, h('button', {}, entry ? 'Save changes' : 'Add cost'),
@@ -198,6 +228,7 @@ function home() {
   const goal = S.goals.find((g) => M.goalLeft(g, sum.essentials) > 0);
   const saved = S.goals.reduce((t, g) => t + g.saved_cents, 0);
   return [
+    quickAdd(),
     calculator(),
     h('section', { class: 'tile add' }, h('h2', {}, 'Add a cost'), costForm()),
     h('section', { class: 'tile' }, h('h2', {}, `Spent in ${showDay(today(), { month: 'long' })}`),
@@ -226,7 +257,7 @@ function costs() {
   const cat = Object.fromEntries(S.categories.map((c) => [c.id, c]));
   const entry = S.entries.find((e) => e.id === editing);
   const [a, b] = names();
-  const payer = { a, b, joint: 'Joint account' };
+  const payer = { a, b, joint: 'both' };
   const rows = S.categories.filter((c) => !c.archived || spentIn(month, c.id) > 0);
   return [
     h('section', { class: 'tile add', id: 'cost-form' }, h('h2', {}, entry ? 'Edit cost' : 'Add a cost'), costForm(entry)),

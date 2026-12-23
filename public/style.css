@@ -42,6 +42,12 @@ nav a[aria-current] { background: var(--main); color: var(--on-main); }
 .overtext { color: var(--over); font-weight: 600; } .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .catrow { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin-top: 6px; } .catrow .meter { grid-column: 1 / -1; }
 
+.quick { display: none; }
+input.quickbox { height: 56px; font-size: 1.25rem; padding: 0 14px; }
+.quickpreview { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; } .quickpreview strong { font-size: 1.25rem; }
+.quickwho { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .quickwho .note { grid-column: 1 / -1; }
+.quickwho button { min-height: 52px; padding: 0 6px; min-width: 0; overflow-wrap: anywhere; }
+
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 .calc fieldset { display: flex; flex-direction: column; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .field > span:first-child { font-size: .875rem; color: var(--soft); }
@@ -77,7 +83,8 @@ tbody tr { border-top: 1px solid var(--line); } tfoot tr { border-top: 2px solid
 #toast.show { transform: translate(-50%, 0); visibility: visible; }
 
 @media (max-width: 960px) {
-  .tile { grid-column: span 6; } .calc, .wide, .full, .add { grid-column: 1 / -1; }
+  .tile { grid-column: span 6; } .calc, .wide, .full, .add, .quick { grid-column: 1 / -1; }
+  .quick { display: flex; }
   .line { grid-template-columns: 2fr 1fr 1fr 1fr; }
 }
 @media (max-width: 620px) {

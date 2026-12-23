@@ -6,7 +6,7 @@ import { openStore, BadInput } from './db.js';
 import { openAuth } from './auth.js';
 
 const PUBLIC = join(import.meta.dirname, '../public');
-const FILES = ['index.html', 'app.js', 'money.js', 'style.css', 'icon.svg'];
+const FILES = ['index.html', 'app.js', 'money.js', 'quick.js', 'style.css', 'icon.svg'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
