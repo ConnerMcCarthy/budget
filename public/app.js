@@ -204,7 +204,20 @@ function settleTile(size = '') {
 }
 
 // ---------- pages ----------
-const home = () => [quickAdd()];
+function recentSpends() {
+  const list = S.entries.filter((e) => e.category_id).slice(0, 10);
+  const [a, b] = names();
+  const payer = { a: `${a} paid`, b: `${b} paid`, joint: 'Split' };
+  const cat = Object.fromEntries(S.categories.map((c) => [c.id, c.name]));
+  return h('section', { class: 'tile quick' }, h('h2', {}, 'Recent spends'),
+    list.length ? [h('ul', { class: 'list recent' }, list.map((e) => h('li', {},
+      h('span', { class: 'what' }, h('b', {}, e.note || cat[e.category_id]),
+        h('small', {}, [showDay(e.day), e.note && cat[e.category_id], payer[e.paid_by]].filter(Boolean).join(' · '))),
+      h('span', { class: 'num' }, usd(e.cents))))),
+    h('a', { class: 'more', href: '#costs' }, 'See or edit all costs')]
+      : h('p', { class: 'note' }, 'Costs you add will show up here.'));
+}
+const home = () => [quickAdd(), recentSpends()];
 
 function overview() {
   const m = today().slice(0, 7);
