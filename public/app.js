@@ -31,7 +31,9 @@ const showDay = (s, opts = { month: 'short', day: 'numeric' }) => new Date(`${s}
 const showMonth = (m) => showDay(`${m}-01`, { month: 'long', year: 'numeric' });
 const live = () => S.categories.filter((c) => !c.archived);
 const names = () => S.people.map((p) => p.name);
-const spentIn = (m, id) => S.entries.reduce((t, e) => t + (e.category_id && e.day.startsWith(m) && (id == null || e.category_id === id) ? e.cents : 0), 0);
+const isSpend = (e) => e.personal || e.category_id; // anything but paying each other back
+/** Shared spending only: personal costs don't use up the shared budget. */
+const spentIn = (m, id) => S.entries.reduce((t, e) => t + (e.category_id && !e.personal && e.day.startsWith(m) && (id == null || e.category_id === id) ? e.cents : 0), 0);
 
 let toastTimer;
 function toast(msg) {
@@ -148,6 +150,15 @@ function quickAdd() {
   const box = h('input', { type: 'text', class: 'quickbox', maxlength: 130, autocomplete: 'off', enterkeyhint: 'done', placeholder: '24.50 ramen', 'aria-label': 'Cost and what it was for', oninput: update });
   const cat = select('category', [['', 'Pick a category'], ...live().map((c) => [c.id, c.name])], '', { 'aria-label': 'Category', onchange: () => { picked = cat.value !== ''; } });
   const amount = h('strong', { class: 'num' });
+  let personal = false;
+  const types = [[false, 'Shared'], [true, 'Personal']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === personal), onclick: () => {
+    personal = v;
+    types.forEach((x) => x.setAttribute('aria-pressed', String(x.textContent === t)));
+    hint.textContent = v ? 'Tap whose cost it is to add it' : 'Tap who paid to add it';
+    buttons[2].hidden = v; // a personal cost can't be split
+    cat.options[0].text = v ? 'No category' : 'Pick a category';
+  } }, t));
+  const hint = h('span', { class: 'note' }, 'Tap who paid to add it');
   const preview = h('div', { class: 'quickpreview', 'aria-live': 'polite', hidden: true }, amount, cat);
   function update() {
     const { cents, note } = parseCost(box.value);
@@ -158,15 +169,17 @@ function quickAdd() {
   async function add(paid_by) {
     const { cents, note } = parseCost(box.value);
     if (!cents) { toast('Type a price and what it was for, like 24.50 ramen.'); return box.focus(); }
-    if (!cat.value) { toast('Pick a category. It will be remembered next time.'); return cat.focus(); }
+    if (!cat.value && !personal) { toast('Pick a category. It will be remembered next time.'); return cat.focus(); }
     buttons.forEach((x) => { x.disabled = true; });
-    const ok = await save('POST', 'entries', { cents, note, category_id: Number(cat.value), day: today(), paid_by }, `Added ${usd(cents)} to ${cat.selectedOptions[0].text}.`);
+    const ok = await save('POST', 'entries', { cents, note, category_id: Number(cat.value) || null, day: today(), paid_by, personal },
+      personal ? `Added ${usd(cents)} as ${names()[paid_by === 'a' ? 0 : 1]}'s personal cost.` : `Added ${usd(cents)} to ${cat.selectedOptions[0].text}.`);
     if (!ok) buttons.forEach((x) => { x.disabled = false; });
   }
   const buttons = [['b', b], ['a', a], ['joint', 'Split']].map(([id, t]) => h('button', { type: 'button', onclick: () => add(id) }, t));
-  return h('form', { class: 'tile quick', onsubmit: (e) => { e.preventDefault(); box.blur(); if (box.value.trim()) toast('Now tap who paid.'); } },
-    h('h2', {}, 'What did you spend?'), box, preview,
-    h('div', { class: 'quickwho', role: 'group', 'aria-label': 'Who paid' }, h('span', { class: 'note' }, 'Tap who paid to add it'), buttons));
+  return h('form', { class: 'tile quick', onsubmit: (e) => { e.preventDefault(); box.blur(); if (box.value.trim()) toast(personal ? 'Now tap whose cost it is.' : 'Now tap who paid.'); } },
+    h('h2', {}, 'What did you spend?'), box,
+    h('div', { class: 'toggle', role: 'group', 'aria-label': 'Shared or personal' }, types), preview,
+    hint, h('div', { class: 'quickwho', role: 'group', 'aria-label': 'Who' }, buttons));
 }
 
 // ---------- shared pieces ----------
@@ -175,7 +188,7 @@ function costForm(entry) {
   if (!cats.length) return h('p', { class: 'note' }, 'Add a budget line on the Budget page first.');
   const [a, b] = names();
   return form({ class: 'stack' }, async (d) => {
-    const body = { cents: toCents(d.get('amount')), category_id: Number(d.get('category')), day: d.get('day'), paid_by: d.get('paid_by'), note: d.get('note') };
+    const body = { cents: toCents(d.get('amount')), category_id: Number(d.get('category')) || null, personal: d.get('type') === 'personal', day: d.get('day'), paid_by: d.get('paid_by'), note: d.get('note') };
     localStorage.setItem('paidBy', body.paid_by);
     const wasEditing = editing; editing = null;
     const ok = await save(entry ? 'PUT' : 'POST', entry ? `entries/${entry.id}` : 'entries', body, entry ? 'Cost updated.' : `Added ${usd(body.cents)}.`);
@@ -183,10 +196,11 @@ function costForm(entry) {
   },
   h('div', { class: 'grid2' },
     field('Amount', money('amount', entry?.cents, { min: '0.01' })),
-    field('Category', select('category', cats.map((c) => [c.id, c.name]), entry?.category_id)),
+    field('Category', select('category', [...cats.map((c) => [c.id, c.name]), ['', 'None (personal only)']], entry ? entry.category_id ?? '' : null)),
     field('Paid by', select('paid_by', [['a', a], ['b', b], ['joint', 'Both (split)']], entry?.paid_by ?? localStorage.getItem('paidBy') ?? 'a')),
-    field('Date', h('input', { type: 'date', name: 'day', required: true, value: entry?.day ?? today() }))),
-  field('Note (optional)', h('input', { name: 'note', maxlength: 120, value: entry?.note ?? '' })),
+    field('Type', select('type', [['shared', 'Shared'], ['personal', 'Personal']], entry?.personal ? 'personal' : 'shared')),
+    field('Date', h('input', { type: 'date', name: 'day', required: true, value: entry?.day ?? today() })),
+    field('Note (optional)', h('input', { name: 'note', maxlength: 120, value: entry?.note ?? '' }))),
   h('div', { class: 'row' }, h('button', {}, entry ? 'Save changes' : 'Add cost'),
     entry && h('button', { type: 'button', class: 'quiet', onclick: () => { editing = null; render(); } }, 'Cancel')));
 }
@@ -205,14 +219,14 @@ function settleTile(size = '') {
 
 // ---------- pages ----------
 function recentSpends() {
-  const list = S.entries.filter((e) => e.category_id).slice(0, 10);
+  const list = S.entries.filter(isSpend).slice(0, 10);
   const [a, b] = names();
   const payer = { a: `${a} paid`, b: `${b} paid`, joint: 'Split' };
   const cat = Object.fromEntries(S.categories.map((c) => [c.id, c.name]));
   return h('section', { class: 'tile quick' }, h('h2', {}, 'Recent spends'),
     list.length ? [h('ul', { class: 'list recent' }, list.map((e) => h('li', {},
-      h('span', { class: 'what' }, h('b', {}, e.note || cat[e.category_id]),
-        h('small', {}, [showDay(e.day), e.note && cat[e.category_id], payer[e.paid_by]].filter(Boolean).join(' · '))),
+      h('span', { class: 'what' }, h('b', {}, e.note || cat[e.category_id] || 'Personal cost'),
+        h('small', {}, [showDay(e.day), e.note && cat[e.category_id], e.personal ? `${e.paid_by === 'a' ? a : b}, personal` : payer[e.paid_by]].filter(Boolean).join(' · '))),
       h('span', { class: 'num' }, usd(e.cents))))),
     h('a', { class: 'more', href: '#costs' }, 'See or edit all costs')]
       : h('p', { class: 'note' }, 'Costs you add will show up here.'));
@@ -230,7 +244,7 @@ function overview() {
   if (out) {
     const start = new Date(); start.setHours(12); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
     const end = new Date(start); end.setDate(end.getDate() + 6);
-    const week = S.entries.filter((e) => e.category_id === out.id && e.day >= iso(start) && e.day <= iso(end));
+    const week = S.entries.filter((e) => e.category_id === out.id && !e.personal && e.day >= iso(start) && e.day <= iso(end));
     const used = week.reduce((t, e) => t + e.cents, 0), budget = Math.round(out.cents * out.times);
     outings = h('section', { class: 'tile' }, h('h2', {}, `${out.name} this week`),
       h('strong', { class: 'big' }, `${week.length} of ${out.times}`),
@@ -262,6 +276,16 @@ function overview() {
   ];
 }
 
+/** Personal costs in the month shown, against what the plan leaves each person. */
+function personalTile() {
+  const free = M.summary(S).free;
+  return h('section', { class: 'tile half' }, h('h2', {}, 'Personal spending'), [0, 1].map((i) => {
+    const s = S.entries.reduce((t, e) => t + (e.personal && e.paid_by === 'ab'[i] && e.day.startsWith(month) ? e.cents : 0), 0);
+    const max = Math.max(0, free[i]);
+    return h('div', { class: 'catrow' }, who(i), h('span', { class: 'num' }, `${usd(s)} of ${round(max)}`), meter(s, max, `${names()[i]}: ${usd(s)} of ${usd(max)}`));
+  }), h('p', { class: 'note' }, 'Measured against what the budget leaves each of you. Not part of who owes who.'));
+}
+
 function costs() {
   month ??= today().slice(0, 7);
   const step = (n) => () => { const d = new Date(`${month}-15T12:00`); d.setMonth(d.getMonth() + n); month = iso(d).slice(0, 7); render(); };
@@ -282,16 +306,17 @@ function costs() {
         return h('div', { class: 'catrow' }, h('span', {}, c.name), h('span', { class: 'num' }, `${usd(s)} of ${round(max)}`,
           s > max && h('b', { class: 'overtext' }, ` ${usd(s - max)} over`)), meter(s, max, `${c.name}: ${usd(s)} of ${usd(max)}`));
       })),
-    settleTile('full'),
+    settleTile('half'),
+    personalTile(),
     h('section', { class: 'tile full' }, h('h2', {}, 'Costs entered'),
       list.length ? h('ul', { class: 'list' }, list.map((e) => h('li', {},
         h('span', { class: 'day' }, showDay(e.day)),
-        h('span', { class: 'what' }, h('b', {}, e.category_id ? cat[e.category_id].name : 'Settled up'), e.category_id && e.note && ` ${e.note}`,
-          h('small', {}, e.category_id ? `Paid by ${payer[e.paid_by]}. Shares: ${a} ${usd(e.a_cents)}, ${b} ${usd(e.cents - e.a_cents)}`
+        h('span', { class: 'what' }, h('b', {}, e.category_id ? cat[e.category_id].name : e.personal ? 'Personal' : 'Settled up'), isSpend(e) && e.note && ` ${e.note}`,
+          h('small', {}, e.personal ? `${payer[e.paid_by]}'s personal cost, not shared` : e.category_id ? `Paid by ${payer[e.paid_by]}. Shares: ${a} ${usd(e.a_cents)}, ${b} ${usd(e.cents - e.a_cents)}`
             : `${payer[e.paid_by]} paid ${e.paid_by === 'a' ? b : a} back`)),
         h('span', { class: 'num' }, usd(e.cents)),
         h('span', { class: 'row' },
-          e.category_id && h('button', { type: 'button', class: 'quiet', onclick: () => { editing = e.id; render(); document.getElementById('cost-form').scrollIntoView({ block: 'center' }); } }, 'Edit'),
+          isSpend(e) && h('button', { type: 'button', class: 'quiet', onclick: () => { editing = e.id; render(); document.getElementById('cost-form').scrollIntoView({ block: 'center' }); } }, 'Edit'),
           removeBtn('this cost', `entries/${e.id}`, `Remove this ${usd(e.cents)} entry?`)))))
         : h('p', { class: 'note' }, `Nothing entered for ${showMonth(month)}.`)),
   ];

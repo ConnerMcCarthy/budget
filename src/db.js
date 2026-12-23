@@ -45,6 +45,11 @@ export function openStore(path) {
       saved_cents INTEGER NOT NULL, monthly_cents INTEGER NOT NULL);
   `);
 
+  // Personal costs belong only to whoever paid. A shared entry with no category is one person paying the other back.
+  if (!db.prepare('PRAGMA table_info(entries)').all().some((c) => c.name === 'personal')) {
+    db.exec('ALTER TABLE entries ADD COLUMN personal INTEGER NOT NULL DEFAULT 0');
+  }
+
   const tx = (fn) => {
     db.exec('BEGIN IMMEDIATE');
     try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
@@ -83,13 +88,19 @@ export function openStore(path) {
 
   const entry = (e, old) => {
     const amount = cents(e.cents, 'Amount', 1);
-    const cat = db.prepare('SELECT * FROM categories WHERE id = ?').get(num(e.category_id, 'Category', 1, 1e9));
-    need(cat && (!cat.archived || old?.category_id === cat.id), 'Pick a category.');
+    const personal = e.personal === true;
+    const cat = e.category_id == null ? null : db.prepare('SELECT * FROM categories WHERE id = ?').get(num(e.category_id, 'Category', 1, 1e9));
+    need(cat ? !cat.archived || old?.category_id === cat.id : personal && e.category_id == null, 'Pick a category.');
+    const rest = [oneOf(e.paid_by, 'Paid by', ['a', 'b', 'joint']), text(e.note ?? '', 'Note', 120, 0)];
+    if (personal) {
+      need(e.paid_by !== 'joint', 'A personal cost belongs to one of you. Pick who paid.');
+      return [day(e.day), cat?.id ?? null, amount, e.paid_by === 'a' ? amount : 0, ...rest, 1];
+    }
+    const keep = old && !old.personal && old.category_id === cat.id;
     // The split is fixed when a cost is entered, so a later pay change doesn't rewrite the past.
-    const ratio = old?.category_id === cat.id ? old.a_cents / old.cents : ratioFor(cat.split, ...people());
-    const aCents = old?.category_id === cat.id && old.cents === amount ? old.a_cents : split(amount, ratio)[0];
-    return [day(e.day), cat.id, amount, aCents,
-      oneOf(e.paid_by, 'Paid by', ['a', 'b', 'joint']), text(e.note ?? '', 'Note', 120, 0)];
+    const ratio = keep ? old.a_cents / old.cents : ratioFor(cat.split, ...people());
+    const aCents = keep && old.cents === amount ? old.a_cents : split(amount, ratio)[0];
+    return [day(e.day), cat.id, amount, aCents, ...rest, 0];
   };
 
   return {
@@ -111,11 +122,11 @@ export function openStore(path) {
       'UPDATE categories SET name=?, cents=?, times=?, per=?, split=?, essential=?, estimate=? WHERE id=? AND archived=0', ...category(c), id), 'budget line'),
     // Kept as archived so costs already entered against it still make sense.
     removeCategory: (id) => hit(run('UPDATE categories SET archived=1 WHERE id=? AND archived=0', id), 'budget line'),
-    addEntry: (e) => run('INSERT INTO entries (day, category_id, cents, a_cents, paid_by, note) VALUES (?,?,?,?,?,?)', ...entry(e)),
+    addEntry: (e) => run('INSERT INTO entries (day, category_id, cents, a_cents, paid_by, note, personal) VALUES (?,?,?,?,?,?,?)', ...entry(e)),
     editEntry: (id, e) => {
-      const old = db.prepare('SELECT * FROM entries WHERE id=? AND category_id IS NOT NULL').get(id);
+      const old = db.prepare('SELECT * FROM entries WHERE id=? AND (category_id IS NOT NULL OR personal=1)').get(id);
       need(old, 'That cost no longer exists. Reload the page.');
-      run('UPDATE entries SET day=?, category_id=?, cents=?, a_cents=?, paid_by=?, note=? WHERE id=?', ...entry(e, old), id);
+      run('UPDATE entries SET day=?, category_id=?, cents=?, a_cents=?, paid_by=?, note=?, personal=? WHERE id=?', ...entry(e, old), id);
     },
     removeEntry: (id) => hit(run('DELETE FROM entries WHERE id=?', id), 'cost'),
     // One person paying the other back: no category, and all of it is for the other person.

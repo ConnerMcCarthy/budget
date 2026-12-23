@@ -6,8 +6,8 @@ import { openStore, BadInput } from './db.js';
 import { openAuth } from './auth.js';
 
 const PUBLIC = join(import.meta.dirname, '../public');
-const FILES = ['index.html', 'app.js', 'money.js', 'quick.js', 'style.css', 'icon.svg'];
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const FILES = ['index.html', 'app.js', 'money.js', 'quick.js', 'style.css', 'icon.svg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',

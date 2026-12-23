@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Budget",
+  "short_name": "Budget",
+  "description": "Shared budget for two",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e9eeeb",
+  "theme_color": "#17332b",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Overview", "url": "/#overview" },
+    { "name": "Costs", "url": "/#costs" }
+  ]
+}

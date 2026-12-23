@@ -51,6 +51,21 @@ test('balance, settling up, and old costs keeping their split', () => {
   assert.equal(M.balance(s.state().entries), 0);
 });
 
+test('personal costs stay out of the balance and can change type', () => {
+  const s = openStore(':memory:');
+  earn(s);
+  const e = { category_id: null, cents: 5000, day: '2026-12-01', paid_by: 'a', note: 'shoes', personal: true };
+  s.addEntry(e);
+  s.addEntry({ ...e, paid_by: 'b', category_id: 3 });
+  assert.equal(M.balance(s.state().entries), 0);
+  assert.throws(() => s.addEntry({ ...e, paid_by: 'joint' }));
+  assert.throws(() => s.addEntry({ ...e, personal: false }));
+  s.editEntry(1, { ...e, category_id: 3, personal: false });
+  assert.equal(M.balance(s.state().entries), 2000);
+  s.editEntry(1, e);
+  assert.equal(M.balance(s.state().entries), 0);
+});
+
 test('saving plans add up and finish dates round up', () => {
   const { goals } = openStore(':memory:').state();
   const spread = M.spreadSaving(goals, 235000, 40501);
