@@ -1,4 +1,4 @@
-# Our budget
+# Budget
 
 Shared budget for two: income-based cost splitting, cost tracking, who owes who, and savings goals.
 Node 24+, no dependencies. Data lives in `data/budget.db` (SQLite, gitignored).

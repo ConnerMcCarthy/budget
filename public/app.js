@@ -356,7 +356,7 @@ function login() {
   const err = h('p', { class: 'overtext', role: 'alert' });
   return h('main', { class: 'login' }, form({ class: 'tile stack' }, async (d) => {
     try { S = await api('POST', 'login', { password: d.get('password') }); render(); } catch (e) { err.textContent = e.message; }
-  }, h('h1', {}, 'Our budget'), h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'budget', hidden: true }),
+  }, h('h1', {}, 'Budget'), h('input', { type: 'text', name: 'username', autocomplete: 'username', value: 'budget', hidden: true }),
   field('Shared password', h('input', { type: 'password', name: 'password', required: true, autocomplete: 'current-password', autofocus: true })), err, h('button', {}, 'Sign in')));
 }
 
@@ -365,9 +365,9 @@ const PAGES = { home: ['Home', home], costs: ['Costs', costs], budget: ['Budget'
 function render() {
   if (!S) return app.replaceChildren(login());
   const key = Object.hasOwn(PAGES, location.hash.slice(1)) ? location.hash.slice(1) : 'home';
-  document.title = key === 'home' ? 'Our budget' : `${PAGES[key][0]} · Our budget`;
+  document.title = key === 'home' ? 'Budget' : `${PAGES[key][0]} · Budget`;
   app.replaceChildren(
-    h('header', {}, h('h1', {}, 'Our budget'),
+    h('header', {}, h('h1', {}, 'Budget'),
       h('nav', { 'aria-label': 'Pages' }, Object.entries(PAGES).map(([k, [t]]) => h('a', { href: `#${k}`, 'aria-current': k === key ? 'page' : null }, t))),
       h('button', { type: 'button', class: 'quiet', onclick: async () => { try { await api('POST', 'logout', {}); S = null; render(); } catch (e) { toast(e.message); } } }, 'Sign out')),
     h('main', { class: 'tiles' }, PAGES[key][1]().flat(Infinity).filter(Boolean)));
