@@ -140,9 +140,9 @@ function calculator() {
   return tile;
 }
 
-// ---------- quick add (phones) ----------
+// ---------- quick add (the home page) ----------
 function quickAdd() {
-  if (!live().length) return null;
+  if (!live().length) return h('section', { class: 'tile quick' }, h('p', {}, 'Add a budget line first, then enter costs here.'), h('a', { class: 'more', href: '#budget' }, 'Go to Budget'));
   const [a, b] = names();
   let picked = false; // a category chosen by hand beats the guess
   const box = h('input', { type: 'text', class: 'quickbox', maxlength: 130, autocomplete: 'off', enterkeyhint: 'done', placeholder: '24.50 ramen', 'aria-label': 'Cost and what it was for', oninput: update });
@@ -204,7 +204,9 @@ function settleTile(size = '') {
 }
 
 // ---------- pages ----------
-function home() {
+const home = () => [quickAdd()];
+
+function overview() {
   const m = today().slice(0, 7);
   const sum = M.summary(S);
   const spent = spentIn(m);
@@ -226,7 +228,6 @@ function home() {
   const goal = S.goals.find((g) => M.goalLeft(g, sum.essentials) > 0);
   const saved = S.goals.reduce((t, g) => t + g.saved_cents, 0);
   return [
-    quickAdd(),
     calculator(),
     h('section', { class: 'tile add' }, h('h2', {}, 'Add a cost'), costForm()),
     h('section', { class: 'tile' }, h('h2', {}, `Spent in ${showDay(today(), { month: 'long' })}`),
@@ -390,7 +391,7 @@ function login() {
 }
 
 // ---------- shell ----------
-const PAGES = { home: ['Home', home], costs: ['Costs', costs], budget: ['Budget', budget], savings: ['Savings', savings] };
+const PAGES = { home: ['Home', home], overview: ['Overview', overview], costs: ['Costs', costs], budget: ['Budget', budget], savings: ['Savings', savings] };
 function render() {
   if (!S) return app.replaceChildren(login());
   const key = Object.hasOwn(PAGES, location.hash.slice(1)) ? location.hash.slice(1) : 'home';
