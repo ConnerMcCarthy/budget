@@ -22,6 +22,10 @@ test('costs split by income', () => {
   assert.equal(sum.essentials, 170000);
 });
 
+test('hours worked do not change the split', () => {
+  assert.equal(M.incomeRatio({ rate_cents: 3000, hours: 5 }, { rate_cents: 2000, hours: 40 }), 0.6);
+});
+
 test('splits always add up, and nobody earning means an even split', () => {
   for (let c = 0; c < 500; c++) { const [a, b] = M.split(c, 0.6); assert.equal(a + b, c); }
   assert.equal(M.incomeRatio({ rate_cents: 0, hours: 0 }, { rate_cents: 0, hours: 0 }), 0.5);
@@ -37,7 +41,7 @@ test('balance, settling up, and old costs keeping their split', () => {
   assert.equal(M.balance(s.state().entries), 37000);
   s.addEntry({ ...rent, paid_by: 'joint' });
   assert.equal(M.balance(s.state().entries), 37000);
-  s.savePeople(s.state().people.map((p) => ({ ...p, rate_cents: p.id === 'a' ? 3000 : 2000, hours: p.id === 'a' ? 40 : 20 })));
+  s.savePeople(s.state().people.map((p) => ({ ...p, rate_cents: p.id === 'a' ? 6000 : 2000 })));
   s.editEntry(1, { ...rent, note: 'December' });
   assert.equal(M.balance(s.state().entries), 37000);
   s.settle({ from: 'b', cents: 37000, day: '2026-12-02' });

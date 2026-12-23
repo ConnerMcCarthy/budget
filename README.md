@@ -1,6 +1,6 @@
 # Budget
 
-Shared budget for two: income-based cost splitting, cost tracking, who owes who, and savings goals.
+Shared budget for two: cost splitting by hourly pay, cost tracking, who owes who, and savings goals.
 Node 24+, no dependencies. Data lives in `data/budget.db` (SQLite, gitignored).
 
 - `npm run set-password`: set the shared password, then restart. This signs everyone out.

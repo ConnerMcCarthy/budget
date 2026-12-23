@@ -102,8 +102,8 @@ function calculator() {
   calc ??= fresh();
   const out = h('div', { class: 'calc-out', 'aria-live': 'polite' });
   const keep = h('button', { type: 'button', onclick: async () => {
-    if (await save('PUT', 'people', calc.people, 'Saved as your incomes.')) { calc = null; render(); }
-  } }, 'Use as our real incomes');
+    if (await save('PUT', 'people', calc.people, 'Saved as your pay.')) { calc = null; render(); }
+  } }, 'Use as our real pay');
   const reset = h('button', { type: 'button', class: 'quiet', onclick: () => { calc = null; render(); } }, 'Reset');
   const actions = h('div', { class: 'row' }, keep, reset);
   const cost = money('cost', calc.cents, { id: 'calc-cost', oninput: (e) => { calc.cents = toCents(e.target.value); draw(); } });
@@ -112,8 +112,7 @@ function calculator() {
     const [a, b] = calc.people;
     const ratio = M.incomeRatio(a, b);
     const parts = M.split(calc.cents, ratio);
-    const gross = calc.people.map(M.grossMonthly);
-    const total = gross[0] + gross[1];
+    const rates = a.rate_cents + b.rate_cents;
     out.replaceChildren(
       splitBar(ratio),
       h('div', { class: 'pair' }, [0, 1].map((i) => h('div', {},
@@ -121,18 +120,17 @@ function calculator() {
         h('strong', { class: 'big' }, usd(parts[i])),
         h('small', {}, `${pct(i ? 1 - ratio : ratio)} of the cost`,
           calc.people[i].rate_cents > 0 && [h('br'), `${Math.round((parts[i] / calc.people[i].rate_cents) * 10) / 10} hours of work`])))),
-      h('p', { class: 'note' }, total > 0
-        ? `That's ${pct(calc.cents / total)} of what each of you earns in a month before tax. An even split would be ${usd(Math.round(calc.cents / 2))} each.`
-        : 'Enter pay and hours for at least one of you.'));
-    actions.hidden = calc.people.every((p, i) => p.rate_cents === S.people[i].rate_cents && p.hours === S.people[i].hours);
+      h('p', { class: 'note' }, rates > 0
+        ? `Split by hourly pay, so it takes each of you the same hours of work. An even split would be ${usd(Math.round(calc.cents / 2))} each.`
+        : 'Enter hourly pay for at least one of you.'));
+    actions.hidden = calc.people.every((p, i) => p.rate_cents === S.people[i].rate_cents);
   }
   const presets = [...live().map((c) => [c.name, M.monthly(c)]), ['Everything', live().reduce((t, c) => t + M.monthly(c), 0)]];
   const tile = h('section', { class: 'tile calc' },
-    h('h2', {}, 'Split a cost by income'),
+    h('h2', {}, 'Split a cost by hourly pay'),
     h('div', { class: 'calc-in' }, calc.people.map((p, i) => h('fieldset', {},
       h('legend', {}, who(i, p.name)),
-      field('Pay per hour', money('rate', p.rate_cents, { oninput: (e) => { p.rate_cents = toCents(e.target.value); draw(); } })),
-      field('Hours a week', h('input', { type: 'number', min: 0, max: 168, step: '0.5', inputmode: 'decimal', value: p.hours, oninput: (e) => { p.hours = Number(e.target.value); draw(); } })))),
+      field('Pay per hour', money('rate', p.rate_cents, { oninput: (e) => { p.rate_cents = toCents(e.target.value); draw(); } })))),
       h('fieldset', {}, h('legend', {}, 'The cost'), field('Amount', cost),
         h('div', { class: 'chips' }, presets.map(([n, c]) => h('button', { type: 'button', class: 'chip', onclick: () => {
           calc.cents = c; cost.querySelector('input').value = c / 100; draw();
@@ -285,7 +283,7 @@ function costs() {
   ];
 }
 
-const SPLITS = () => [['income', 'By income'], ['half', '50 / 50'], ['a', `${names()[0]} pays`], ['b', `${names()[1]} pays`]];
+const SPLITS = () => [['income', 'By hourly pay'], ['half', '50 / 50'], ['a', `${names()[0]} pays`], ['b', `${names()[1]} pays`]];
 // editForm takes the request itself; a new-item form saves it.
 const submitArgs = (existing, request, added) => (existing ? [request, 'Saved.'] : [(d) => save(...request(d), added)]);
 function lineForm(c) {
@@ -326,7 +324,7 @@ function budget() {
         field('Pay per hour', money(`rate${i}`, p.rate_cents)),
         field('Hours a week', h('input', { type: 'number', name: `hours${i}`, min: 0, max: 168, step: '0.5', required: true, value: p.hours })),
         field('Tax taken out %', h('input', { type: 'number', name: `tax${i}`, min: 0, max: 90, step: '0.1', required: true, value: p.tax_pct })))),
-      h('p', { class: 'note' }, 'Costs are split on pay before tax. Check a pay stub for the real tax percentage.'),
+      h('p', { class: 'note' }, 'Costs are split by hourly pay. Hours and tax only change your take-home pay. Check a pay stub for the real tax percentage.'),
       h('div', {}, h('button', {}, 'Save incomes')))),
     h('section', { class: 'tile full' }, h('h2', {}, 'Budget lines'), live().map(lineForm), h('h3', {}, 'Add a line'), lineForm()),
   ];

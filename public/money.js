@@ -8,10 +8,10 @@ export const monthly = (c) => Math.round(c.cents * c.times * PER_MONTH[c.per]);
 export const grossMonthly = (p) => Math.round(p.rate_cents * p.hours * WEEKS_PER_MONTH);
 export const takeHome = (p) => Math.round(grossMonthly(p) * (1 - p.tax_pct / 100));
 
-/** Person A's fraction of the couple's pay before tax. Even split if nobody earns. */
+/** Person A's fraction by hourly rate alone; hours worked don't count. Even split if neither has a rate. */
 export function incomeRatio(a, b) {
-  const x = a.rate_cents * a.hours, y = b.rate_cents * b.hours;
-  return x + y > 0 ? x / (x + y) : 0.5;
+  const total = a.rate_cents + b.rate_cents;
+  return total > 0 ? a.rate_cents / total : 0.5;
 }
 
 /** Person A's fraction of a cost, given its split rule. */
