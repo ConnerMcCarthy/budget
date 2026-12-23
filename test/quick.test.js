@@ -14,7 +14,7 @@ test('reads the price and keeps the rest as a note', () => {
 test('guesses the category, and learns from past choices', () => {
   const cats = ['Rent', 'Utilities', 'Food', 'Going out'].map((name, i) => ({ id: i + 1, name, archived: 0 }));
   const g = (note, entries = [], c = cats) => guessCategory(note, c, entries);
-  for (const [note, id] of [['ramen with friends', 4], ["Trader Joe's", 3], ['groceries', 3], ['electric bill', 2], ['december rent', 1], ['going out', 4], ['zzz', null], ['', null]]) assert.equal(g(note), id, note);
+  for (const [note, id] of [['ramen with friends', 4], ["Trader Joe's", 3], ['groceries', 3], ['electric bill', 2], ['december rent', 1], ['going out', 4], ['subway', 4], ["McDonald's", 4], ['Five Guys', 4], ['chick-fil-a', 4], ['In-N-Out', 4], ['Jack in the Box', 4], ['olive garden', 4], ['olive oil', null], ['whole foods', 3], ['7-eleven', 3], ['KFC bucket', 4], ['zzz', null], ['', null]]) assert.equal(g(note), id, note);
   assert.equal(g('coffee beans', [{ category_id: 3, note: 'Coffee beans' }, { category_id: 4, note: 'coffee' }]), 3);
   assert.equal(g('zumba', [{ category_id: null, note: 'zumba' }]), null);
   assert.equal(g('ramen', [], cats.slice(0, 3)), null);
